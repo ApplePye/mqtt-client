@@ -12,8 +12,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 const AP_FOLDERS = {
   'src/mqtt/**': ['**/store/**', '**/ui/**'], // AP1
   'src/store/**': ['**/mqtt/**', '**/ui/**'], // AP2
-  'src/ui/control/**': ['**/mqtt/**', '**/store/**', '**/ui/messages/**', '**/messages/**'], // AP3
-  'src/ui/messages/**': ['**/mqtt/**', '**/store/**', '**/ui/control/**', '**/control/**'], // AP4
+  'src/ui/control/**': ['**/mqtt/**', '**/store/**', '**/ui/messages/**', '**/messages/**', '**/dashboard/**'], // AP3
+  'src/ui/messages/**': ['**/mqtt/**', '**/store/**', '**/ui/control/**', '**/control/**', '**/dashboard/**'], // AP4
+  'src/ui/dashboard/**': ['**/mqtt/**', '**/store/**', '**/control/**', '**/messages/**'], // AP5
 }
 
 const boundaryRules = Object.entries(AP_FOLDERS).map(([files, forbidden]) => ({

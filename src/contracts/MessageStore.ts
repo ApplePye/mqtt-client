@@ -3,7 +3,7 @@
  *
  *   Bereitgestellt von: AP2 (Nachrichten- & Topic-Verwaltung)
  *   Befüllt von:        Kompositionswurzel src/app/services.ts (MqttClient.onMessage → add)
- *   Genutzt von:        AP4 (Nachrichtenansicht)
+ *   Genutzt von:        AP4 (Nachrichtenansicht), AP5 (Dashboard)
  *
  * Der MessageStore kennt den MqttClient NICHT. Er ist reine Logik ohne Netzwerk
  * und ohne React – und damit vollständig per Unit-Test prüfbar.
