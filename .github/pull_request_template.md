@@ -4,6 +4,7 @@
 - [ ] AP2 – Nachrichten- & Topic-Verwaltung
 - [ ] AP3 – Steuerung
 - [ ] AP4 – Nachrichtenansicht
+- [ ] AP5 – Dashboard
 - [ ] Schnittstellenvertrag / Integrationsschicht (`src/contracts/`, `src/app/`) → **Zustimmung aller betroffenen APs nötig**
 
 ## Was ändert sich?

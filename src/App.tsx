@@ -15,11 +15,13 @@
  *  ├───────────────────┤                                          │
  *  │ PublishPanel (AP3)│                                          │
  *  └───────────────────┴──────────────────────────────────────────┘
+ *  DashboardView (AP5) steht in der Hauptspalte unter der MessagesView.
  */
 import { ConnectionPanel } from './ui/control/ConnectionPanel'
 import { ConnectionStatusBadge } from './ui/control/ConnectionStatusBadge'
 import { PublishPanel } from './ui/control/PublishPanel'
 import { SubscriptionPanel } from './ui/control/SubscriptionPanel'
+import { DashboardView } from './ui/dashboard/DashboardView'
 import { MessagesView } from './ui/messages/MessagesView'
 
 export function App() {
@@ -36,6 +38,7 @@ export function App() {
       </aside>
       <main className="app-main">
         <MessagesView />
+        <DashboardView />
       </main>
     </div>
   )
