@@ -41,6 +41,9 @@ export class FakeMqttClient implements MqttClient {
   private connectTimer: ReturnType<typeof setTimeout> | null = null
   private pendingConnectReject: ((reason: Error) => void) | null = null
   private readonly statusListeners = new Set<(status: ConnectionStatus) => void>()
+  /** Unveränderlicher Schnappschuss der Abos; wird bei jeder Änderung neu erzeugt. */
+  private subscriptions: readonly Subscription[] = NO_SUBSCRIPTIONS
+  private readonly subscriptionListeners = new Set<(subscriptions: readonly Subscription[]) => void>()
 
   getStatus(): ConnectionStatus {
     return this.status
@@ -51,8 +54,7 @@ export class FakeMqttClient implements MqttClient {
   }
 
   getSubscriptions(): readonly Subscription[] {
-    // TODO(AP1, Schritt 7): Abo-Liste
-    return NO_SUBSCRIPTIONS
+    return this.subscriptions
   }
 
   async connect(options: ConnectionOptions): Promise<void> {
@@ -87,12 +89,18 @@ export class FakeMqttClient implements MqttClient {
     notImplemented('FakeMqttClient.publish (AP1)')
   }
 
-  async subscribe(_subscription: Subscription): Promise<void> {
-    notImplemented('FakeMqttClient.subscribe (AP1)')
+  async subscribe(subscription: Subscription): Promise<void> {
+    const existing = this.subscriptions.find((s) => s.topicFilter === subscription.topicFilter)
+    if (existing?.qos === subscription.qos) return
+
+    // Gleicher Filter: nur die QoS wird aktualisiert, kein Duplikat.
+    const others = this.subscriptions.filter((s) => s.topicFilter !== subscription.topicFilter)
+    this.setSubscriptions([...others, { ...subscription }])
   }
 
-  async unsubscribe(_topicFilter: string): Promise<void> {
-    notImplemented('FakeMqttClient.unsubscribe (AP1)')
+  async unsubscribe(topicFilter: string): Promise<void> {
+    if (!this.subscriptions.some((s) => s.topicFilter === topicFilter)) return
+    this.setSubscriptions(this.subscriptions.filter((s) => s.topicFilter !== topicFilter))
   }
 
   onStatusChange(listener: (status: ConnectionStatus) => void): Unsubscribe {
@@ -107,9 +115,19 @@ export class FakeMqttClient implements MqttClient {
     return () => {}
   }
 
-  onSubscriptionsChange(_listener: (subscriptions: readonly Subscription[]) => void): Unsubscribe {
-    // TODO(AP1, Schritt 7): Abo-Änderungen
-    return () => {}
+  onSubscriptionsChange(listener: (subscriptions: readonly Subscription[]) => void): Unsubscribe {
+    this.subscriptionListeners.add(listener)
+    return () => {
+      this.subscriptionListeners.delete(listener)
+    }
+  }
+
+  /** Ersetzt den Schnappschuss und benachrichtigt die Listener. */
+  private setSubscriptions(next: Subscription[]): void {
+    this.subscriptions = next
+    for (const listener of [...this.subscriptionListeners]) {
+      listener(next)
+    }
   }
 
   /** Setzt den Zustand und benachrichtigt die Listener nur bei einer tatsächlichen Änderung. */

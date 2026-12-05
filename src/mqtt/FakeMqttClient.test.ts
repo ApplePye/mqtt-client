@@ -90,10 +90,53 @@ describe('FakeMqttClient', () => {
   })
 
   describe('Abonnements', () => {
-    it.todo('nimmt ein neues Abo in getSubscriptions() auf und benachrichtigt onSubscriptionsChange')
-    it.todo('aktualisiert bei erneutem subscribe() mit gleichem Filter nur die QoS (kein Duplikat)')
-    it.todo('entfernt ein Abo bei unsubscribe()')
-    it.todo('liefert dieselbe Array-Referenz aus getSubscriptions(), solange sich nichts ändert')
+    it('nimmt ein neues Abo in getSubscriptions() auf und benachrichtigt onSubscriptionsChange', async () => {
+      const client = new FakeMqttClient()
+      const listener = vi.fn()
+      client.onSubscriptionsChange(listener)
+
+      await client.subscribe({ topicFilter: 'haus/#', qos: 1 })
+
+      expect(client.getSubscriptions()).toEqual([{ topicFilter: 'haus/#', qos: 1 }])
+      expect(listener).toHaveBeenCalledWith([{ topicFilter: 'haus/#', qos: 1 }])
+    })
+
+    it('aktualisiert bei erneutem subscribe() mit gleichem Filter nur die QoS (kein Duplikat)', async () => {
+      const client = new FakeMqttClient()
+      await client.subscribe({ topicFilter: 'haus/#', qos: 0 })
+      const listener = vi.fn()
+      client.onSubscriptionsChange(listener)
+
+      await client.subscribe({ topicFilter: 'haus/#', qos: 2 })
+
+      expect(client.getSubscriptions()).toEqual([{ topicFilter: 'haus/#', qos: 2 }])
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    it('entfernt ein Abo bei unsubscribe()', async () => {
+      const client = new FakeMqttClient()
+      await client.subscribe({ topicFilter: 'haus/#', qos: 0 })
+      await client.subscribe({ topicFilter: 'geraete/+/raw', qos: 0 })
+      const listener = vi.fn()
+      client.onSubscriptionsChange(listener)
+
+      await client.unsubscribe('haus/#')
+
+      expect(client.getSubscriptions()).toEqual([{ topicFilter: 'geraete/+/raw', qos: 0 }])
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    it('liefert dieselbe Array-Referenz aus getSubscriptions(), solange sich nichts ändert', async () => {
+      const client = new FakeMqttClient()
+      const before = client.getSubscriptions()
+      expect(client.getSubscriptions()).toBe(before)
+
+      await client.unsubscribe('gibt/es/nicht') // ändert nichts
+      expect(client.getSubscriptions()).toBe(before)
+
+      await client.subscribe({ topicFilter: 'haus/#', qos: 0 })
+      expect(client.getSubscriptions()).not.toBe(before)
+    })
   })
 
   describe('Nachrichten', () => {
