@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectionOptions, ConnectionStatus } from '../contracts'
-import { FAKE_CONNECT_DELAY_MS, FakeMqttClient } from './FakeMqttClient'
+import { FAKE_CONNECT_DELAY_MS, FAKE_MESSAGE_INTERVAL_MS, FakeMqttClient } from './FakeMqttClient'
 
 const options = (brokerUrl = 'ws://localhost:9001'): ConnectionOptions => ({
   brokerUrl,
@@ -140,9 +140,76 @@ describe('FakeMqttClient', () => {
   })
 
   describe('Nachrichten', () => {
-    it.todo('liefert nur Nachrichten zu Topics, die zu einem aktiven Abo passen')
-    it.todo('vergibt jeder Nachricht eine eindeutige id')
-    it.todo('publish() auf ein abonniertes Topic kommt als Echo über onMessage zurück')
-    it.todo('publish() im Zustand "disconnected" rejected')
+    it('liefert nur Nachrichten zu Topics, die zu einem aktiven Abo passen', async () => {
+      const client = new FakeMqttClient()
+      const received: string[] = []
+      client.onMessage((m) => received.push(m.topic))
+      await client.subscribe({ topicFilter: 'haus/kueche/#', qos: 0 })
+      const connecting = client.connect(options())
+      await vi.advanceTimersByTimeAsync(FAKE_CONNECT_DELAY_MS)
+      await connecting
+
+      await vi.advanceTimersByTimeAsync(FAKE_MESSAGE_INTERVAL_MS * 20)
+
+      expect(received.length).toBeGreaterThan(0)
+      expect(received.every((topic) => topic === 'haus/kueche/temperatur')).toBe(true)
+    })
+
+    it('vergibt jeder Nachricht eine eindeutige id', async () => {
+      const client = new FakeMqttClient()
+      const ids: string[] = []
+      client.onMessage((m) => ids.push(m.id))
+      await client.subscribe({ topicFilter: 'test/#', qos: 0 })
+      const connecting = client.connect(options())
+      await vi.advanceTimersByTimeAsync(FAKE_CONNECT_DELAY_MS)
+      await connecting
+
+      for (let i = 0; i < 3; i++) {
+        await client.publish({ topic: 'test/x', payload: 'a', qos: 0, retain: false })
+      }
+
+      expect(ids).toHaveLength(3)
+      expect(new Set(ids).size).toBe(3)
+    })
+
+    it('publish() auf ein abonniertes Topic kommt als Echo über onMessage zurück', async () => {
+      const client = new FakeMqttClient()
+      const listener = vi.fn()
+      client.onMessage(listener)
+      await client.subscribe({ topicFilter: 'test/topic', qos: 1 })
+      const connecting = client.connect(options())
+      await vi.advanceTimersByTimeAsync(FAKE_CONNECT_DELAY_MS)
+      await connecting
+
+      await client.publish({ topic: 'test/topic', payload: 'hallo', qos: 1, retain: true })
+
+      expect(listener).toHaveBeenCalledTimes(1)
+      const message = listener.mock.calls[0][0]
+      expect(message.topic).toBe('test/topic')
+      expect(new TextDecoder().decode(message.payload)).toBe('hallo')
+      expect(message.qos).toBe(1)
+      expect(message.retain).toBe(true)
+    })
+
+    it('publish() auf ein nicht abonniertes Topic erzeugt kein Echo', async () => {
+      const client = new FakeMqttClient()
+      const listener = vi.fn()
+      client.onMessage(listener)
+      const connecting = client.connect(options())
+      await vi.advanceTimersByTimeAsync(FAKE_CONNECT_DELAY_MS)
+      await connecting
+
+      await client.publish({ topic: 'andere/topic', payload: 'hallo', qos: 0, retain: false })
+
+      expect(listener).not.toHaveBeenCalled()
+    })
+
+    it('publish() im Zustand "disconnected" rejected', async () => {
+      const client = new FakeMqttClient()
+
+      await expect(
+        client.publish({ topic: 'test/topic', payload: 'hallo', qos: 0, retain: false }),
+      ).rejects.toThrow('Nicht verbunden')
+    })
   })
 })

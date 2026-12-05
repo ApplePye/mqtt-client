@@ -28,12 +28,55 @@ import type {
   Subscription,
   Unsubscribe,
 } from '../contracts'
-import { notImplemented } from '../app/notImplemented'
 
 const NO_SUBSCRIPTIONS: readonly Subscription[] = []
 
 /** Simulierte Verbindungsdauer in Millisekunden. */
 export const FAKE_CONNECT_DELAY_MS = 500
+
+/** Abstand der Zufallsnachrichten in Millisekunden. */
+export const FAKE_MESSAGE_INTERVAL_MS = 1000
+
+/** Beispiel-Topics mit Payload-Erzeugung (siehe Dateikommentar). */
+const SAMPLE_TRAFFIC: readonly { topic: string; payload: () => Uint8Array }[] = [
+  { topic: 'haus/kueche/temperatur', payload: () => text((20 + Math.random() * 5).toFixed(1)) },
+  { topic: 'haus/wohnzimmer/licht', payload: () => text(Math.random() < 0.5 ? 'ON' : 'OFF') },
+  {
+    topic: 'haus/garten/wetter',
+    payload: () =>
+      text(
+        JSON.stringify({
+          temp: Number((8 + Math.random() * 8).toFixed(1)),
+          wind: Math.round(Math.random() * 10),
+        }),
+      ),
+  },
+  {
+    topic: 'geraete/sensor42/raw',
+    payload: () => crypto.getRandomValues(new Uint8Array(4)),
+  },
+]
+
+function text(value: string): Uint8Array {
+  return new TextEncoder().encode(value)
+}
+
+/**
+ * Prüft, ob ein Topic zu einem Filter passt (Wildcards `+` und `#`).
+ * Vereinfachte Kopie von `topicMatches` aus AP2: Die Pakete dürfen sich nicht gegenseitig importieren.
+ */
+function filterMatches(filter: string, topic: string): boolean {
+  const f = filter.split('/')
+  const t = topic.split('/')
+  // $-Topics werden von Wildcards am Anfang nicht erfasst.
+  if (topic.startsWith('$') && (f[0] === '+' || f[0] === '#')) return false
+  for (let i = 0; i < f.length; i++) {
+    if (f[i] === '#') return true
+    if (i >= t.length) return false
+    if (f[i] !== '+' && f[i] !== t[i]) return false
+  }
+  return f.length === t.length
+}
 
 export class FakeMqttClient implements MqttClient {
   private status: ConnectionStatus = 'disconnected'
@@ -44,6 +87,9 @@ export class FakeMqttClient implements MqttClient {
   /** Unveränderlicher Schnappschuss der Abos; wird bei jeder Änderung neu erzeugt. */
   private subscriptions: readonly Subscription[] = NO_SUBSCRIPTIONS
   private readonly subscriptionListeners = new Set<(subscriptions: readonly Subscription[]) => void>()
+  private readonly messageListeners = new Set<(message: MqttMessage) => void>()
+  private trafficTimer: ReturnType<typeof setInterval> | null = null
+  private messageCounter = 0
 
   getStatus(): ConnectionStatus {
     return this.status
@@ -85,8 +131,15 @@ export class FakeMqttClient implements MqttClient {
     this.setStatus('disconnected')
   }
 
-  async publish(_request: PublishRequest): Promise<void> {
-    notImplemented('FakeMqttClient.publish (AP1)')
+  async publish(request: PublishRequest): Promise<void> {
+    if (this.status !== 'connected') {
+      throw new Error('Nicht verbunden: Nachricht kann nicht veröffentlicht werden')
+    }
+    // Echo nur, wenn es ein passendes Abo gibt – wie ein echter Broker.
+    if (!this.matchesAnySubscription(request.topic)) return
+
+    const payload = typeof request.payload === 'string' ? text(request.payload) : request.payload
+    this.emitMessage(request.topic, payload, request.qos, request.retain)
   }
 
   async subscribe(subscription: Subscription): Promise<void> {
@@ -110,9 +163,11 @@ export class FakeMqttClient implements MqttClient {
     }
   }
 
-  onMessage(_listener: (message: MqttMessage) => void): Unsubscribe {
-    // TODO(AP1, Schritt 9): Nachrichten
-    return () => {}
+  onMessage(listener: (message: MqttMessage) => void): Unsubscribe {
+    this.messageListeners.add(listener)
+    return () => {
+      this.messageListeners.delete(listener)
+    }
   }
 
   onSubscriptionsChange(listener: (subscriptions: readonly Subscription[]) => void): Unsubscribe {
@@ -134,8 +189,55 @@ export class FakeMqttClient implements MqttClient {
   private setStatus(next: ConnectionStatus): void {
     if (this.status === next) return
     this.status = next
+    if (next === 'connected') {
+      this.startTraffic()
+    } else {
+      this.stopTraffic()
+    }
     for (const listener of [...this.statusListeners]) {
       listener(next)
+    }
+  }
+
+  private matchesAnySubscription(topic: string): boolean {
+    return this.subscriptions.some((s) => filterMatches(s.topicFilter, topic))
+  }
+
+  /** Erzeugt solange verbunden etwa jede Sekunde eine Zufallsnachricht für ein passendes Abo. */
+  private startTraffic(): void {
+    this.stopTraffic()
+    this.trafficTimer = setInterval(() => {
+      const candidates = SAMPLE_TRAFFIC.filter((s) => this.matchesAnySubscription(s.topic))
+      if (candidates.length === 0) return
+      const pick = candidates[Math.floor(Math.random() * candidates.length)]
+      this.emitMessage(pick.topic, pick.payload(), 0, false)
+    }, FAKE_MESSAGE_INTERVAL_MS)
+  }
+
+  private stopTraffic(): void {
+    if (this.trafficTimer !== null) {
+      clearInterval(this.trafficTimer)
+      this.trafficTimer = null
+    }
+  }
+
+  /** Verteilt eine Nachricht an alle Listener. Ein fehlerhafter Listener blockiert die anderen nicht. */
+  private emitMessage(topic: string, payload: Uint8Array, qos: 0 | 1 | 2, retain: boolean): void {
+    this.messageCounter += 1
+    const message: MqttMessage = {
+      id: `fake-${this.messageCounter}`,
+      topic,
+      payload,
+      qos,
+      retain,
+      receivedAt: Date.now(),
+    }
+    for (const listener of [...this.messageListeners]) {
+      try {
+        listener(message)
+      } catch (error) {
+        console.error('Nachricht-Listener fehlgeschlagen', error)
+      }
     }
   }
 
