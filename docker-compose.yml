@@ -1,0 +1,19 @@
+# Lokaler MQTT-Broker für die Entwicklung (AP1).
+#
+#   docker compose up -d     Broker starten
+#   docker compose logs -f   Log ansehen
+#   docker compose down      Broker beenden
+#
+# Erreichbar unter:
+#   ws://localhost:9001   WebSocket (für die Web-App)
+#   localhost:1883        MQTT über TCP (z. B. für mosquitto_pub / mosquitto_sub)
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mqtt-client-mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
