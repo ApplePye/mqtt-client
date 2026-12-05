@@ -38,7 +38,9 @@ export function ConnectionPanel() {
   const [name, setName] = useState('')
   const [rememberCredentials, setRememberCredentials] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [connecting, setConnecting] = useState(false)
   const operation = useRef(false)
+  const connectionAttempt = useRef(0)
   const [error, setError] = useState(initialProfiles.error)
   const [notice, setNotice] = useState('')
   const active = status === 'connected' || status === 'connecting' || status === 'reconnecting'
@@ -153,20 +155,30 @@ export function ConnectionPanel() {
 
   async function toggleConnection(event: FormEvent) {
     event.preventDefault()
-    if (operation.current) return
+    if (operation.current && !(connecting && status === 'connecting')) return
     setError('')
     setNotice('')
     if (!active) {
       const validation = validateConnectionOptions(options)
       if (validation) { setError(validation); return }
     }
+    const attempt = ++connectionAttempt.current
     operation.current = true
     setBusy(true)
+    setConnecting(!active)
     try {
       if (active) await mqtt.disconnect()
       else await mqtt.connect(structuredClone(options))
-    } catch (error) { setError(errorMessage(error)) }
-    finally { operation.current = false; setBusy(false) }
+    } catch (error) {
+      if (attempt === connectionAttempt.current) setError(errorMessage(error))
+    } finally {
+      // Ein abgebrochener connect()-Aufruf darf die laufende Trennung nicht zurücksetzen.
+      if (attempt === connectionAttempt.current) {
+        operation.current = false
+        setBusy(false)
+        setConnecting(false)
+      }
+    }
   }
 
   return <section className="control-panel" aria-labelledby="connection-heading">
@@ -234,7 +246,7 @@ export function ConnectionPanel() {
           </>}
         </details>
       </fieldset>
-      <button className="control-primary" type="submit" disabled={busy}>{active ? 'Trennen' : 'Verbinden'}</button>
+      <button className="control-primary" type="submit" disabled={busy && !(connecting && status === 'connecting')}>{active ? 'Trennen' : 'Verbinden'}</button>
       {busy && <span role="status">Bitte warten …</span>}
     </form>
     {error && <p className="control-feedback" role="alert">{error}</p>}

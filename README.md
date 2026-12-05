@@ -84,10 +84,36 @@ WebSocket-Listener. Öffentliche Test-Broker:
 | ------------------- | ------------------------------------- |
 | Eclipse Mosquitto   | `wss://test.mosquitto.org:8081`       |
 | HiveMQ              | `wss://broker.hivemq.com:8884/mqtt`   |
-| lokal (siehe AP1)   | `ws://localhost:9001`                 |
+| lokal (siehe unten) | `ws://localhost:9001`                 |
 
 Öffentliche Broker sind für alle sichtbar: Schickt keine persönlichen Daten darüber und
 verwendet eindeutige Topic-Präfixe (z. B. `kdp2026/<teamname>/…`).
+
+### Lokaler Broker
+
+Für Tests ohne Internet und ohne fremde Mitleser gibt es einen lokalen
+[Mosquitto](https://mosquitto.org/) mit WebSocket-Listener. Voraussetzung: [Docker](https://docs.docker.com/get-docker/).
+
+```bash
+docker compose up -d     # Broker starten (Konfiguration: mosquitto.conf)
+docker compose logs -f   # Log ansehen
+docker compose down      # Broker beenden
+```
+
+| Port   | Protokoll          | Verwendung                                      |
+| ------ | ------------------ | ----------------------------------------------- |
+| `9001` | MQTT über WebSocket | die Web-App: Broker-URL `ws://localhost:9001`   |
+| `1883` | MQTT über TCP       | Kommandozeile, z. B. `mosquitto_pub -t test -m hallo` |
+
+Der Broker erlaubt anonyme Verbindungen und speichert nichts auf der Platte. Er ist nur für den
+eigenen Rechner gedacht.
+
+**Integrationstest des echten Clients** (`src/mqtt/MqttJsClient.integration.test.ts`): Er läuft nur,
+wenn eine Broker-URL gesetzt ist, und wird sonst übersprungen.
+
+```bash
+MQTT_WS_URL=ws://localhost:9001 npm test
+```
 
 ---
 
