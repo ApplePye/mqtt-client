@@ -1,16 +1,16 @@
 # MQTT Web Client
 
-Gruppenprojekt für vier Studierende: ein **MQTT-Client als Web-App**, mit dem man sich
+Gruppenprojekt für fünf Studierende: ein **MQTT-Client als Web-App**, mit dem man sich
 mit einem MQTT-Broker verbindet, Topics abonniert, eingehende Nachrichten übersichtlich
 untersucht und selbst Nachrichten veröffentlicht.
 
-Die Arbeit ist in **vier Arbeitspakete (AP1–AP4)** aufgeteilt, die nur über zwei klar
+Die Arbeit ist in **fünf Arbeitspakete (AP1–AP5)** aufgeteilt, die nur über zwei klar
 definierte **Schnittstellen** miteinander sprechen. Jede Person übernimmt ein Arbeitspaket
 und kann es weitgehend unabhängig von den anderen entwickeln und testen.
 
 > **Stand des Repos:** Grundgerüst. Alle Schnittstellen sind definiert, die App startet und
 > zeigt Platzhalter, aber es gibt **noch keine Funktionalität**. Alle Stellen, an denen ihr
-> arbeiten müsst, sind mit `TODO(AP1)` … `TODO(AP4)` markiert.
+> arbeiten müsst, sind mit `TODO(AP1)` … `TODO(AP5)` markiert.
 
 ---
 
@@ -25,6 +25,7 @@ und kann es weitgehend unabhängig von den anderen entwickeln und testen.
   - [AP2 – Nachrichten- & Topic-Verwaltung](#ap2--nachrichten---topic-verwaltung)
   - [AP3 – Steuerung: Verbindung, Subscriptions, Publish](#ap3--steuerung-verbindung-subscriptions-publish)
   - [AP4 – Nachrichtenansicht](#ap4--nachrichtenansicht)
+  - [AP5 – Dashboard](#ap5--dashboard)
 - [Meilensteine](#meilensteine)
 - [Zusammenarbeit & Regeln](#zusammenarbeit--regeln)
 - [Definition of Done](#definition-of-done)
@@ -97,6 +98,7 @@ flowchart LR
     subgraph UI["React-UI"]
         AP3["<b>AP3</b><br/>Steuerung<br/>Verbindung · Subscriptions · Publish"]
         AP4["<b>AP4</b><br/>Nachrichtenansicht<br/>Topic-Baum · Liste · Details · Diagramm"]
+        AP5["<b>AP5</b><br/>Dashboard<br/>Wert · Schalter · Ampel"]
     end
 
     A{{"Schnittstelle A<br/><code>MqttClient</code>"}}
@@ -108,13 +110,15 @@ flowchart LR
 
     AP3 -- nutzt --> A
     AP4 -- nutzt --> B
+    AP5 -- nutzt --> A
+    AP5 -- nutzt --> B
     AP1 -. implementiert .-> A
     AP2 -. implementiert .-> B
     AP1 <-- WebSocket --> Broker
     AP1 == "onMessage → add<br/>(src/app/services.ts)" ==> AP2
 ```
 
-- **AP3 kennt nur Schnittstelle A**, **AP4 kennt nur Schnittstelle B.**
+- **AP3 kennt nur Schnittstelle A**, **AP4 nur Schnittstelle B**, **AP5 nutzt beide.**
 - AP1 und AP2 kennen sich gegenseitig **nicht**. Verbunden werden sie an genau einer Stelle,
   der **Kompositionswurzel** [`src/app/services.ts`](src/app/services.ts):
   `mqtt.onMessage((m) => messages.add(m))`.
@@ -160,6 +164,11 @@ src/
 │   ├── MessageList.tsx
 │   ├── MessageDetail.tsx
 │   └── ValueChart.tsx
+├── ui/dashboard/              AP5
+│   ├── DashboardView.tsx          Kacheln anzeigen und bearbeiten
+│   ├── tiles.ts                   Kacheltypen und Auswertungslogik
+│   ├── DashboardRepository.ts     Speichern, Export, Import
+│   └── tiles.test.ts
 ├── App.tsx                    ★ Seitenlayout (Integrationsschicht)
 ├── App.css
 └── main.tsx
@@ -179,7 +188,7 @@ geändert hat“.
 
 ### Schnittstelle A – `MqttClient` ([`src/contracts/MqttClient.ts`](src/contracts/MqttClient.ts))
 
-Bereitgestellt von **AP1**, genutzt von **AP3** (und von der Kompositionswurzel).
+Bereitgestellt von **AP1**, genutzt von **AP3** und **AP5** (und von der Kompositionswurzel).
 
 | Art          | Methode                                                        |
 | ------------ | -------------------------------------------------------------- |
@@ -191,7 +200,7 @@ Verbindungszustände: `disconnected` → `connecting` → `connected` ⇄ `recon
 
 ### Schnittstelle B – `MessageStore` ([`src/contracts/MessageStore.ts`](src/contracts/MessageStore.ts))
 
-Bereitgestellt von **AP2**, genutzt von **AP4** (befüllt von der Kompositionswurzel).
+Bereitgestellt von **AP2**, genutzt von **AP4** und **AP5** (befüllt von der Kompositionswurzel).
 
 | Art          | Methode                                                        |
 | ------------ | -------------------------------------------------------------- |
@@ -360,6 +369,33 @@ Alles, womit der Nutzer **empfangene Nachrichten untersucht**.
 - Mehrere Werte (z. B. JSON-Felder) in einem Diagramm
 - Virtualisierte Liste für sehr viele Nachrichten
 
+### AP5 – Dashboard
+
+**Ordner:** `src/ui/dashboard/` · **nutzt:** Schnittstelle A (`publish`, Verbindungsstatus) und
+Schnittstelle B (aktuelle Werte)
+
+Die Nutzer stellen sich aus **Kacheln** eine eigene Bedienoberfläche für ihre Geräte zusammen.
+Abonnements legt weiterhin AP3 an: Eine Kachel zeigt nur Werte, wenn ihr Topic abonniert ist.
+Darauf soll die Oberfläche hinweisen.
+
+**Pflicht**
+
+1. **Kacheln** anlegen, bearbeiten und löschen, jeweils mit Titel und Topic (ohne Wildcards).
+2. **Drei Kacheltypen** (siehe `tiles.ts`):
+   - **Wert:** letzter Wert mit Einheit und Zeitstempel
+   - **Schalter:** veröffentlicht den Ein-/Aus-Payload und zeigt den *empfangenen* Zustand an;
+     ohne Verbindung deaktiviert
+   - **Ampel:** Farbe abhängig von einstellbaren Schwellwerten (zusätzlich als Text, nicht nur Farbe)
+3. Bei JSON-Payloads ein **einzelnes Feld** auswählen (`jsonPath`, z. B. `temp`).
+4. **Speichern** im `localStorage`, **Export und Import** als JSON.
+5. **Veraltete Werte** kennzeichnen, wenn länger nichts empfangen wurde.
+6. **Tests:** die `it.todo`s in `tiles.test.ts`.
+
+**Erweiterungen**
+
+- Kacheln per Drag-and-drop anordnen
+- Schieberegler als vierter Kacheltyp
+
 ---
 
 ## Meilensteine
@@ -371,7 +407,7 @@ Alles, womit der Nutzer **empfangene Nachrichten untersucht**.
 | **M3** | **Integration** | `npm run dev` (ohne Fakes) funktioniert mit einem echten Broker durchgängig: verbinden → abonnieren → Nachrichten ansehen → veröffentlichen. |
 | **M4** | **Feinschliff** | Erweiterungen, Fehlerfälle, Aufräumen (`Placeholder`, `notImplemented` entfernt), Dokumentation, Präsentation. |
 
-Mit den Fakes sind die Pakete voneinander entkoppelt: AP3 und AP4 müssen nicht warten, bis AP1 und
+Mit den Fakes sind die Pakete voneinander entkoppelt: AP3, AP4 und AP5 müssen nicht warten, bis AP1 und
 AP2 fertig sind. Deshalb hat M1 höchste Priorität für AP1 und AP2.
 
 ---

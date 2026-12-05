@@ -3,6 +3,7 @@
  *
  *   Bereitgestellt von: AP1 (MQTT-Verbindungsschicht)
  *   Genutzt von:        AP3 (Steuerung: Verbindung, Subscriptions, Publish),
+ *                       AP5 (Dashboard: Publish, Verbindungsstatus),
  *                       Kompositionswurzel src/app/services.ts (leitet Nachrichten an AP2 weiter)
  *
  * ⚠️ Teil des Schnittstellenvertrags. Änderungen nur per Pull Request mit

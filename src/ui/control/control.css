@@ -1,0 +1,38 @@
+.control-panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  min-width: 0;
+}
+.control-panel h2 { font-size: 1rem; margin: 0 0 12px; }
+.control-panel h3 { font-size: .9rem; margin: 12px 0 8px; }
+.control-panel form, .control-fields, .control-panel details[open] { display: grid; gap: 10px; }
+.control-panel fieldset { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.control-panel label { display: grid; gap: 4px; font-size: .9rem; }
+.control-panel input:not([type=checkbox]), .control-panel select, .control-panel textarea {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 4px;
+  color: inherit; background: Canvas; font: inherit;
+}
+.control-panel textarea { resize: vertical; }
+.control-panel .control-check { display: flex; align-items: center; gap: 8px; }
+.control-panel button, .control-file {
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: 4px;
+  background: color-mix(in srgb, currentColor 6%, Canvas); color: inherit; font: inherit; cursor: pointer;
+}
+.control-panel button:disabled, .control-panel fieldset:disabled { opacity: .55; cursor: default; }
+.control-panel :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+.control-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.control-panel .control-primary { background: #175cd3; color: white; border-color: #175cd3; }
+.control-panel summary { cursor: pointer; font-weight: 600; }
+.control-note { font-size: .8rem; line-height: 1.5; margin: 8px 0; }
+.control-feedback { overflow-wrap: anywhere; font-size: .9rem; margin: 10px 0 0; }
+.control-feedback[role=alert] { color: light-dark(#b42318, #ffaaa3); }
+.control-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.control-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.control-list code, .control-history { overflow-wrap: anywhere; white-space: pre-wrap; }
+.control-list .control-history { text-align: left; width: 100%; font-size: .85rem; }
+.connection-status { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.connection-status::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #737373; flex-shrink: 0; }
+.connection-status[data-status=connected]::before { background: #22a06b; }
+.connection-status[data-status=connecting]::before, .connection-status[data-status=reconnecting]::before { background: #d99a00; }
+.connection-status[data-status=error]::before { background: #e5484d; }
