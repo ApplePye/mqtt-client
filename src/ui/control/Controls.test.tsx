@@ -116,6 +116,32 @@ describe('ConnectionPanel und Status', () => {
     await act(async () => finish())
   })
 
+  it('bricht einen Verbindungsversuch ab und wartet sauber auf disconnect()', async () => {
+    let rejectConnect!: (error: Error) => void
+    let finishDisconnect!: () => void
+    const client = new TestClient()
+    client.connect.mockImplementation(() => {
+      client.setStatus('connecting')
+      return new Promise((_, reject) => { rejectConnect = reject })
+    })
+    client.disconnect.mockImplementation(() => {
+      client.setStatus('disconnected')
+      return new Promise(resolve => { finishDisconnect = resolve })
+    })
+    mount(<ConnectionPanel />, client)
+    fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }))
+    expect((screen.getByRole('button', { name: 'Trennen' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Trennen' }))
+    await act(async () => rejectConnect(new Error('Verbindungsaufbau abgebrochen')))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Verbinden' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.submit(screen.getByRole('button', { name: 'Verbinden' }).closest('form')!)
+    expect(client.connect).toHaveBeenCalledOnce()
+    expect(client.disconnect).toHaveBeenCalledOnce()
+    await act(async () => finishDisconnect())
+    expect((screen.getByRole('button', { name: 'Verbinden' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('speichert, lädt, benennt um und löscht Profile ohne unbeabsichtigte Zugangsdaten', async () => {
     const user = userEvent.setup()
     mount(<ConnectionPanel />)
