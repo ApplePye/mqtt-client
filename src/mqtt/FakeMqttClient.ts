@@ -16,7 +16,8 @@
  *      geraete/sensor42/raw     → zufällige Bytes   (binär)
  *  - publish() auf ein abonniertes Topic liefert die Nachricht als Echo über onMessage zurück.
  *
- * Grundgerüst: Abfragen liefern neutrale Werte, Aktionen werfen "Noch nicht implementiert".
+ * Stand: Verbindungszustand und Status-Listener sind implementiert. Abos, Nachrichten und
+ * Publish folgen (Meilenstein 1, Schritte 7–9).
  */
 import type {
   ConnectionOptions,
@@ -31,28 +32,55 @@ import { notImplemented } from '../app/notImplemented'
 
 const NO_SUBSCRIPTIONS: readonly Subscription[] = []
 
+/** Simulierte Verbindungsdauer in Millisekunden. */
+export const FAKE_CONNECT_DELAY_MS = 500
+
 export class FakeMqttClient implements MqttClient {
+  private status: ConnectionStatus = 'disconnected'
+  private lastError: string | null = null
+  private connectTimer: ReturnType<typeof setTimeout> | null = null
+  private pendingConnectReject: ((reason: Error) => void) | null = null
+  private readonly statusListeners = new Set<(status: ConnectionStatus) => void>()
+
   getStatus(): ConnectionStatus {
-    // TODO(AP1)
-    return 'disconnected'
+    return this.status
   }
 
   getLastError(): string | null {
-    // TODO(AP1)
-    return null
+    return this.lastError
   }
 
   getSubscriptions(): readonly Subscription[] {
-    // TODO(AP1)
+    // TODO(AP1, Schritt 7): Abo-Liste
     return NO_SUBSCRIPTIONS
   }
 
-  async connect(_options: ConnectionOptions): Promise<void> {
-    notImplemented('FakeMqttClient.connect (AP1)')
+  async connect(options: ConnectionOptions): Promise<void> {
+    // Eine bestehende Verbindung (oder ein laufender Verbindungsversuch) wird vorher beendet.
+    this.cancelPendingConnect()
+    this.lastError = null
+    this.setStatus('connecting')
+
+    await new Promise<void>((resolve, reject) => {
+      this.pendingConnectReject = reject
+      this.connectTimer = setTimeout(() => {
+        this.connectTimer = null
+        this.pendingConnectReject = null
+        if (options.brokerUrl.includes('fail')) {
+          this.lastError = 'Verbindung fehlgeschlagen (Fake: brokerUrl enthält "fail")'
+          this.setStatus('error')
+          reject(new Error(this.lastError))
+          return
+        }
+        this.setStatus('connected')
+        resolve()
+      }, FAKE_CONNECT_DELAY_MS)
+    })
   }
 
   async disconnect(): Promise<void> {
-    notImplemented('FakeMqttClient.disconnect (AP1)')
+    this.cancelPendingConnect()
+    this.setStatus('disconnected')
   }
 
   async publish(_request: PublishRequest): Promise<void> {
@@ -67,18 +95,42 @@ export class FakeMqttClient implements MqttClient {
     notImplemented('FakeMqttClient.unsubscribe (AP1)')
   }
 
-  onStatusChange(_listener: (status: ConnectionStatus) => void): Unsubscribe {
-    // TODO(AP1)
-    return () => {}
+  onStatusChange(listener: (status: ConnectionStatus) => void): Unsubscribe {
+    this.statusListeners.add(listener)
+    return () => {
+      this.statusListeners.delete(listener)
+    }
   }
 
   onMessage(_listener: (message: MqttMessage) => void): Unsubscribe {
-    // TODO(AP1)
+    // TODO(AP1, Schritt 9): Nachrichten
     return () => {}
   }
 
   onSubscriptionsChange(_listener: (subscriptions: readonly Subscription[]) => void): Unsubscribe {
-    // TODO(AP1)
+    // TODO(AP1, Schritt 7): Abo-Änderungen
     return () => {}
+  }
+
+  /** Setzt den Zustand und benachrichtigt die Listener nur bei einer tatsächlichen Änderung. */
+  private setStatus(next: ConnectionStatus): void {
+    if (this.status === next) return
+    this.status = next
+    for (const listener of [...this.statusListeners]) {
+      listener(next)
+    }
+  }
+
+  /** Bricht einen laufenden, simulierten Verbindungsaufbau ab; dessen Promise wird rejected. */
+  private cancelPendingConnect(): void {
+    if (this.connectTimer !== null) {
+      clearTimeout(this.connectTimer)
+      this.connectTimer = null
+    }
+    if (this.pendingConnectReject !== null) {
+      const reject = this.pendingConnectReject
+      this.pendingConnectReject = null
+      reject(new Error('Verbindungsaufbau abgebrochen'))
+    }
   }
 }
