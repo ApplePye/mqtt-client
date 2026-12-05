@@ -70,7 +70,7 @@ export function MessagesView() {
         onTogglePause={togglePause}
         onClearMessages={clearMessages}
       />
-      <MessageDetail message={selectedMessage} messages={displayedMessages} paused={paused} />
+      <MessageDetail key={selectedMessage?.id ?? 'empty'} message={selectedMessage} messages={displayedMessages} paused={paused} />
     </div>
   )
 }

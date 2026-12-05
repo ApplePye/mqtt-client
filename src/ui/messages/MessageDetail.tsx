@@ -5,7 +5,7 @@
  *
  * Nutzt: useMessageStore().decodePayload()/getHistory()  (Schnittstelle B)
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { MqttMessage } from '../../contracts'
 import { useMessageStore } from '../../app/hooks'
 import { decodeMessagePayload } from './messageUtils'
@@ -24,10 +24,6 @@ export function MessageDetail({ message, messages, paused }: MessageDetailProps)
     () => message ? decodeMessagePayload(store, message) : null,
     [message, store],
   )
-
-  useEffect(() => {
-    setCopyStatus('')
-  }, [message?.id])
 
   async function copyPayload() {
     if (!decoded) return

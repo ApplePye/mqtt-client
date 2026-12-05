@@ -3,7 +3,7 @@
  *
  * Nutzt: useMessageStoreSnapshot(), useMessageStore().query()/decodePayload()  (Schnittstelle B)
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMessageStore } from '../../app/hooks'
 import type { MqttMessage } from '../../contracts'
 import { decodeMessagePayload, formatMessageTime, truncatePayloadPreview } from './messageUtils'
@@ -24,7 +24,11 @@ export interface MessageListProps {
   onClearMessages: () => void
 }
 
-export function MessageList({
+export function MessageList(props: MessageListProps) {
+  return <MessageListContent key={JSON.stringify([props.filterText, props.selectedTopic])} {...props} />
+}
+
+function MessageListContent({
   messages,
   selectedTopic,
   selectedMessageId,
@@ -39,10 +43,6 @@ export function MessageList({
   const store = useMessageStore()
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [exportError, setExportError] = useState('')
-
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE)
-  }, [filterText, selectedTopic])
 
   const filteredMessages = useMemo(() => {
     const text = filterText.trim().toLocaleLowerCase()
