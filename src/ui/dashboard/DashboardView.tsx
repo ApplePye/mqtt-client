@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { useConnectionStatus, useMessageStoreSnapshot, useSubscriptions } from '../../app/hooks'
-import type { MqttMessage } from '../../contracts'
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useConnectionStatus, useSubscriptions } from '../../app/hooks'
 import { LocalStorageDashboardRepository } from './DashboardRepository'
 import { DashboardTile } from './DashboardTile'
 import { TileEditor } from './TileEditor'
 import { matchesTileTopic, type Tile } from './tiles'
+import { useLatestTileMessages } from './useLatestTileMessages'
 import './dashboard.css'
 
 const tileDragType = 'application/x-mqtt-dashboard-tile'
@@ -33,14 +33,7 @@ export function DashboardView() {
   const importInput = useRef<HTMLInputElement>(null)
   const connected = useConnectionStatus() === 'connected'
   const subscriptions = useSubscriptions()
-  const { messages } = useMessageStoreSnapshot()
-  const latestByTopic = useMemo(() => {
-    const latest = new Map<string, MqttMessage>()
-    for (const message of messages) {
-      if (!latest.has(message.topic)) latest.set(message.topic, message)
-    }
-    return latest
-  }, [messages])
+  const latestByTopic = useLatestTileMessages(tiles)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
