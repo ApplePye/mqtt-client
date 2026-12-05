@@ -10,15 +10,65 @@
  *
  * @example topicMatches('haus/+/temp', 'haus/kueche/temp') // true
  */
-import { notImplemented } from '../app/notImplemented'
+export function topicMatches(filter: string, topic: string): boolean {
+  if (!isValidTopicFilter(filter)) {
+    return false
+  }
 
-export function topicMatches(_filter: string, _topic: string): boolean {
-  // TODO(AP2)
-  notImplemented('topicMatches (AP2)')
+  if (
+    topic.startsWith('$') &&
+    (filter.startsWith('#') || filter.startsWith('+'))
+  ) {
+    return false
+  }
+
+  const filterLevels = filter.split('/')
+  const topicLevels = topic.split('/')
+
+  for (let i = 0; i < filterLevels.length; i++) {
+    const level = filterLevels[i]
+
+    if (level === '#') {
+      return true
+    }
+
+    if (i >= topicLevels.length) {
+      return false
+    }
+
+    if (level !== '+' && level !== topicLevels[i]) {
+      return false
+    }
+  }
+
+  return filterLevels.length === topicLevels.length
 }
 
 /** Prüft, ob ein Topic-Filter syntaktisch gültig ist (z. B. für query({ topicFilter })). */
-export function isValidTopicFilter(_filter: string): boolean {
-  // TODO(AP2)
-  notImplemented('isValidTopicFilter (AP2)')
+export function isValidTopicFilter(filter: string): boolean {
+  if (
+    filter.length === 0 ||
+    filter.includes('\u0000') ||
+    new TextEncoder().encode(filter).length > 65535
+  ) {
+    return false
+  }
+
+  const levels = filter.split('/')
+
+  for (let i = 0; i < levels.length; i++) {
+    const level = levels[i]
+
+    if (level.includes('#')) {
+      if (level !== '#' || i !== levels.length - 1) {
+        return false
+      }
+    }
+
+    if (level.includes('+') && level !== '+') {
+      return false
+    }
+  }
+
+  return true
 }
