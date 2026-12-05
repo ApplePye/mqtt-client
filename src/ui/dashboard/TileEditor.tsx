@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { isTileTopic, tileLabels, type Tile } from './tiles'
 
 interface TileEditorProps {
@@ -9,6 +9,7 @@ interface TileEditorProps {
 
 /** Formular für gemeinsame und typspezifische Kacheleinstellungen. */
 export function TileEditor({ tile, onSave, onCancel }: TileEditorProps) {
+  const titleInput = useRef<HTMLInputElement>(null)
   const [type, setType] = useState<Tile['type']>(tile?.type ?? 'value')
   const [error, setError] = useState('')
   const publishTile = tile?.type === 'switch' || tile?.type === 'slider' ? tile : undefined
@@ -16,6 +17,8 @@ export function TileEditor({ tile, onSave, onCancel }: TileEditorProps) {
   const trafficLight = tile?.type === 'trafficLight' ? tile : undefined
   const slider = tile?.type === 'slider' ? tile : undefined
   const unit = tile?.type === 'value' || tile?.type === 'slider' ? tile.unit : undefined
+
+  useEffect(() => { titleInput.current?.focus() }, [])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,7 +87,7 @@ export function TileEditor({ tile, onSave, onCancel }: TileEditorProps) {
     <form className="dashboard-editor" onSubmit={submit} onChange={() => setError('')}>
       <h3>{tile ? 'Kachel bearbeiten' : 'Kachel anlegen'}</h3>
       <div className="dashboard-fields">
-        <label>Titel<input name="title" defaultValue={tile?.title} required /></label>
+        <label>Titel<input ref={titleInput} name="title" defaultValue={tile?.title} required /></label>
         <label>Empfangs-Topic<input name="topic" defaultValue={tile?.topic} required /></label>
         <label>
           Kacheltyp
@@ -132,7 +135,7 @@ export function TileEditor({ tile, onSave, onCancel }: TileEditorProps) {
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="dashboard-actions">
-        <button type="submit">Speichern</button>
+        <button type="submit" className="dashboard-primary">Speichern</button>
         <button type="button" onClick={onCancel}>Abbrechen</button>
       </div>
     </form>

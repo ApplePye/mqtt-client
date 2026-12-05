@@ -12,7 +12,7 @@ interface DashboardTileProps {
   subscribed: boolean
   connected: boolean
   now: number
-  onEdit: () => void
+  onEdit: (opener: HTMLButtonElement) => void
   onDelete: () => void
   onMoveEarlier?: () => void
   onMoveLater?: () => void
@@ -107,7 +107,7 @@ export function DashboardTile({
       </header>
       <code className="dashboard-topic">{tile.topic}</code>
       <div className="dashboard-tile-content">
-        {!subscribed && <p>Topic nicht abonniert. Lege unter „Subscriptions“ ein passendes Abo an.</p>}
+        {!subscribed && <p>Topic nicht abonniert. <a href="#abonnements">Passendes Abo anlegen</a></p>}
         {subscribed && !message && <p>Warte auf die erste Nachricht.</p>}
         {message && value === undefined && <p>{tile.jsonPath ? 'JSON-Feld fehlt oder Payload ist kein JSON.' : 'Payload kann nicht als Zustand gelesen werden.'}</p>}
         {value !== undefined && <TileValue tile={tile} value={value} binary={decoded?.format === 'binary'} />}
@@ -128,7 +128,7 @@ export function DashboardTile({
         {error && <p role="alert">{error}</p>}
       </div>
       <footer className="dashboard-actions">
-        <button type="button" onClick={onEdit} aria-label={`${tile.title} bearbeiten`}>Bearbeiten</button>
+        <button type="button" onClick={(event) => onEdit(event.currentTarget)} aria-label={`${tile.title} bearbeiten`}>Bearbeiten</button>
         <button type="button" onClick={onDelete} aria-label={`${tile.title} löschen`}>Löschen</button>
         <button type="button" onClick={onMoveEarlier} disabled={!onMoveEarlier} aria-label={`${tile.title} nach vorne verschieben`} title="Nach vorne verschieben">↑</button>
         <button type="button" onClick={onMoveLater} disabled={!onMoveLater} aria-label={`${tile.title} nach hinten verschieben`} title="Nach hinten verschieben">↓</button>

@@ -31,6 +31,8 @@ export function DashboardView() {
   const [notice, setNotice] = useState('')
   const [now, setNow] = useState(() => Date.now())
   const importInput = useRef<HTMLInputElement>(null)
+  const createButton = useRef<HTMLButtonElement>(null)
+  const editorOpener = useRef<HTMLButtonElement | null>(null)
   const connected = useConnectionStatus() === 'connected'
   const subscriptions = useSubscriptions()
   const latestByTopic = useLatestTileMessages(tiles)
@@ -39,6 +41,19 @@ export function DashboardView() {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    if (editor || !editorOpener.current) return
+    const opener = editorOpener.current
+    editorOpener.current = null
+    if (opener.isConnected) opener.focus()
+    else createButton.current?.focus()
+  }, [editor])
+
+  function openEditor(tile: Tile | null, opener: HTMLButtonElement) {
+    editorOpener.current = opener
+    setEditor({ tile })
+  }
 
   function save(next: Tile[]): boolean {
     setNotice('')
@@ -124,19 +139,27 @@ export function DashboardView() {
       <header className="dashboard-heading">
         <h2 id="mqtt-dashboard-heading">Dashboard</h2>
         <div className="dashboard-actions">
-          <button type="button" onClick={() => setEditor({ tile: null })} disabled={!repository || editor?.tile === null}>Kachel anlegen</button>
+          <button type="button" className="dashboard-primary" ref={createButton}
+            onClick={(event) => openEditor(null, event.currentTarget)} disabled={!repository || editor?.tile === null}>
+            Kachel anlegen
+          </button>
           <button type="button" onClick={exportDashboard} disabled={!repository}>JSON exportieren</button>
           <button type="button" onClick={() => importInput.current?.click()} disabled={!repository}>JSON importieren</button>
           <input ref={importInput} type="file" accept=".json,application/json" hidden onChange={(event) => void importDashboard(event)} />
         </div>
       </header>
-      <p className="dashboard-meta">Kacheln zeigen Werte für Topics, die unter „Subscriptions“ abonniert sind.</p>
+      <p className="dashboard-meta">Um Werte anzuzeigen, muss das jeweilige Empfangs-Topic unter <a href="#abonnements">Abonnements</a> abonniert sein.</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {editor && (
         <TileEditor key={editor.tile ? `edit-${editor.tile.id}` : 'new'} tile={editor.tile} onSave={saveTile} onCancel={() => setEditor(null)} />
       )}
-      {!tiles.length && !editor && <p>Es sind noch keine Kacheln angelegt.</p>}
+      {!tiles.length && !editor && (
+        <div className="dashboard-empty">
+          <h3>Noch keine Kacheln</h3>
+          <p>Lege eine Kachel für ein Gerät oder einen Messwert an.</p>
+        </div>
+      )}
       <div className="dashboard-grid">
         {tiles.map((tile, index) => {
           const subscribed = subscriptions.some(({ topicFilter }) => matchesTileTopic(topicFilter, tile.topic))
@@ -145,7 +168,7 @@ export function DashboardView() {
             <DashboardTile
               key={tile.id} tile={tile} message={message}
               subscribed={subscribed} connected={connected} now={now}
-              onEdit={() => setEditor({ tile })}
+              onEdit={(opener) => openEditor(tile, opener)}
               onDelete={() => {
                 if (save(tiles.filter((item) => item.id !== tile.id)) && editor?.tile?.id === tile.id) setEditor(null)
               }}
