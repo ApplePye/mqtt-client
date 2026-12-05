@@ -46,6 +46,24 @@ npm run lint         # ESLint, prüft u. a. die Paketgrenzen
 npm run build        # Typprüfung + Produktions-Build
 ```
 
+### Online in GitHub Codespaces
+
+**AP2 wird vollständig online in [GitHub Codespaces](https://docs.github.com/de/codespaces) bearbeitet.**
+Eine lokale Installation ist dafür nicht nötig.
+
+1. Auf der GitHub-Seite des Repos: **Code → Codespaces → Create codespace on main**.
+2. Warten, bis die Einrichtung fertig ist (`npm ci` läuft automatisch).
+3. Im Terminal des Codespace arbeiten, z. B. `npm run test:watch`. Bei `npm run dev` öffnet sich
+   die App über den weitergeleiteten Port 5173.
+4. Änderungen im Codespace committen und pushen, dann wie gewohnt einen Pull Request öffnen.
+
+Hinweise:
+
+- `github.dev` (Taste `.` im Repo) reicht **nicht**: Dort gibt es kein Terminal.
+- Das Freikontingent für Codespaces ist begrenzt. Den Codespace nach der Arbeit stoppen und den
+  Verbrauch in den GitHub-Einstellungen unter *Billing* im Blick behalten.
+- Nicht gepushte Änderungen gehen verloren, wenn der Codespace gelöscht wird.
+
 ## Technik
 
 | Bereich    | Werkzeug                                                     |
@@ -240,6 +258,8 @@ Kapselt die Bibliothek MQTT.js vollständig hinter der Schnittstelle `MqttClient
 ### AP2 – Nachrichten- & Topic-Verwaltung
 
 **Ordner:** `src/store/` · **stellt bereit:** Schnittstelle B · **nutzt:** nur `src/contracts/`
+
+**Arbeitsumgebung:** [online in GitHub Codespaces](#online-in-github-codespaces)
 
 Reine Logik ohne Netzwerk und ohne React. Dieses Paket lässt sich vollständig mit Unit-Tests
 absichern, und genau das ist hier der Schwerpunkt.
